@@ -13,23 +13,23 @@ export function StatusIndicator({ status, stage }: StatusIndicatorProps) {
   > = {
     queued: {
       label: "Queued",
-      classes: "border-slate-700 bg-slate-800/80 text-slate-300",
+      classes: "border-[#3B3630] bg-[#24211D] text-[#C8C0B4]",
       icon: Clock,
     },
     running: {
       label: "Processing",
-      classes: "border-indigo-500/40 bg-indigo-500/15 text-indigo-300",
+      classes: "border-[#D9B68C]/35 bg-[#D9B68C]/12 text-[#E2C29B]",
       icon: Loader2,
       spin: true,
     },
     succeeded: {
       label: "Completed",
-      classes: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+      classes: "border-[#6F966A]/35 bg-[#4D6B49]/22 text-[#B2D3AC]",
       icon: CheckCircle2,
     },
     failed: {
       label: "Failed",
-      classes: "border-rose-500/40 bg-rose-500/15 text-rose-300",
+      classes: "border-[#A85A52]/40 bg-[#8E443D]/20 text-[#E6A49E]",
       icon: XCircle,
     },
   };
@@ -39,12 +39,12 @@ export function StatusIndicator({ status, stage }: StatusIndicatorProps) {
   return (
     <div className="inline-flex items-center gap-2">
       <span
-        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${classes}`}
+        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${classes}`}
       >
         <Icon className={`h-3.5 w-3.5 ${spin ? "animate-spin" : ""}`} />
         {label}
       </span>
-      {stage && <span className="text-xs text-slate-400">{stage}</span>}
+      {stage && <span className="text-xs text-[#A8A298]">{stage}</span>}
     </div>
   );
 }

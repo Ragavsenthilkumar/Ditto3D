@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Layers, Loader2, Sparkles, SlidersHorizontal, Eye, Download } from "lucide-react";
+import {
+  ArrowRight,
+  Download,
+  Eye,
+  Layers,
+  Loader2,
+  SlidersHorizontal,
+} from "lucide-react";
 import { BatchDownloadPanel } from "../components/DownloadPanel";
 import { GenerationProgress } from "../components/GenerationProgress";
 import { ImagePreview } from "../components/ImagePreview";
 import { ImageUploader } from "../components/ImageUploader";
-import { Sidebar } from "../components/Sidebar";
 import { StatusIndicator } from "../components/StatusIndicator";
 import { api } from "../services/api";
 import type {
@@ -13,6 +19,7 @@ import type {
   GenerationJobResponse,
   UploadResponse,
 } from "../types/api";
+import { downloadFileFromApi } from "../utils/download";
 
 interface SelectedItem {
   file: File;
@@ -92,9 +99,7 @@ export function Generate() {
     }));
     if (mode === "single") {
       setItems([next[0]]);
-      if (!modelName) {
-        setModelName(`Ditto3D_${next[0].file.name.replace(/\.[^.]+$/, "")}`);
-      }
+      setModelName(`Ditto3D_${next[0].file.name.replace(/\.[^.]+$/, "")}`);
     } else {
       setItems((prev) => [...prev, ...next]);
     }
@@ -147,275 +152,325 @@ export function Generate() {
     }
   };
 
+  // Dedicated Page 4 Generation Progress View for single-model generation
+  if (mode === "single" && (submitting || activeJob)) {
+    return (
+      <GenerationProgress
+        job={activeJob}
+        uploading={submitting && !activeJob}
+        modelName={modelName}
+        onRetry={handleGenerate}
+        onBack={() => {
+          setActiveJob(null);
+          setSubmitting(false);
+        }}
+      />
+    );
+  }
+
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 flex gap-8">
-      <Sidebar />
-
-      <main className="flex-1 min-w-0 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-white">Generate 3D Model</h1>
-            <p className="mt-1 text-sm text-slate-400">
-              Upload one or multiple product images to run TripoSR 3D reconstruction.
-            </p>
-          </div>
-
-          <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-1">
-            <button
-              type="button"
-              disabled={isProcessing}
-              onClick={() => {
-                setMode("single");
-                setItems((prev) => prev.slice(0, 1));
-                setActiveBatch(null);
-              }}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                mode === "single"
-                  ? "bg-indigo-600 text-white"
-                  : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              Single Image
-            </button>
-            <button
-              type="button"
-              disabled={isProcessing}
-              onClick={() => {
-                setMode("batch");
-                setActiveJob(null);
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                mode === "batch"
-                  ? "bg-indigo-600 text-white"
-                  : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5" />
-              Batch Mode
-            </button>
-          </div>
+    <div className="max-w-6xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-serif-display text-3xl font-semibold text-[#F4F0EA]">
+            Create 3D Model
+          </h1>
+          <p className="mt-1 text-sm text-[#A8A298]">
+            Upload an image (JPG, JPEG, or PNG) to generate a 3D model.
+          </p>
         </div>
 
-        {error && (
-          <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-            {error}
-          </div>
-        )}
+        <div className="inline-flex rounded-xl border border-white/[0.08] bg-[#191715] p-1">
+          <button
+            type="button"
+            disabled={isProcessing}
+            onClick={() => {
+              setMode("single");
+              setItems((prev) => prev.slice(0, 1));
+              setActiveBatch(null);
+            }}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              mode === "single"
+                ? "bg-[#D9B68C] text-[#181614]"
+                : "text-[#A8A298] hover:text-[#F4F0EA]"
+            }`}
+          >
+            Single Image
+          </button>
+          <button
+            type="button"
+            disabled={isProcessing}
+            onClick={() => {
+              setMode("batch");
+              setActiveJob(null);
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              mode === "batch"
+                ? "bg-[#D9B68C] text-[#181614]"
+                : "text-[#A8A298] hover:text-[#F4F0EA]"
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            Batch Mode
+          </button>
+        </div>
+      </div>
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-7 space-y-5">
-            {(mode === "batch" || items.length === 0) && (
-              <ImageUploader
-                multiple={mode === "batch"}
-                disabled={isProcessing}
-                onFilesSelected={handleFilesSelected}
-                onValidationError={setError}
-              />
-            )}
+      {error && (
+        <div className="rounded-xl border border-[#A85A52]/40 bg-[#8E443D]/15 px-4 py-3 text-sm text-[#E6A49E]">
+          {error}
+        </div>
+      )}
 
-            {items.length > 0 && (
-              <div className={mode === "batch" ? "grid gap-4 sm:grid-cols-2" : ""}>
-                {items.map((item, idx) => (
-                  <ImagePreview
-                    key={`${item.file.name}-${idx}`}
-                    src={item.localUrl}
-                    filename={item.file.name}
-                    dimensions={
-                      item.upload ? `${item.upload.width}×${item.upload.height}` : undefined
-                    }
-                    sizeLabel={`${(item.file.size / 1024).toFixed(0)} KB`}
-                    disabled={isProcessing}
-                    onRemove={() => removeItem(idx)}
-                    onReplace={
-                      mode === "single"
-                        ? () => {
-                            setItems([]);
-                            setActiveJob(null);
-                          }
-                        : undefined
-                    }
-                  />
-                ))}
-              </div>
-            )}
-          </div>
+      <div className="grid gap-6 lg:grid-cols-12 items-start">
+        {/* Upload Workspace */}
+        <div className="lg:col-span-7 space-y-5">
+          {(mode === "batch" || items.length === 0) && (
+            <ImageUploader
+              multiple={mode === "batch"}
+              disabled={isProcessing}
+              onFilesSelected={handleFilesSelected}
+              onValidationError={setError}
+            />
+          )}
 
-          <div className="lg:col-span-5 space-y-5">
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-5">
-              <h2 className="text-base font-semibold text-white">Reconstruction Settings</h2>
-
-              {mode === "single" && (
-                <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1.5">
-                    Model Name
-                  </label>
-                  <input
-                    type="text"
-                    value={modelName}
-                    disabled={isProcessing}
-                    onChange={(e) => setModelName(e.target.value)}
-                    placeholder="Ditto3D_Product"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
-                  />
-                </div>
-              )}
-
-              <label className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/60 px-4 py-3 cursor-pointer">
-                <div>
-                  <p className="text-sm font-medium text-white">Remove Background</p>
-                  <p className="text-xs text-slate-400">Uses rembg segmentation</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={removeBackground}
+          {mode === "batch" && items.length > 0 && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {items.map((item, idx) => (
+                <ImagePreview
+                  key={`${item.file.name}-${idx}`}
+                  src={item.localUrl}
+                  filename={item.file.name}
+                  dimensions={
+                    item.upload ? `${item.upload.width}×${item.upload.height}` : undefined
+                  }
+                  sizeLabel={`${(item.file.size / 1024).toFixed(0)} KB`}
                   disabled={isProcessing}
-                  onChange={(e) => setRemoveBackground(e.target.checked)}
-                  className="h-4 w-4 accent-indigo-600"
+                  onRemove={() => removeItem(idx)}
                 />
-              </label>
-
-              <button
-                type="button"
-                onClick={() => setShowAdvanced((v) => !v)}
-                className="inline-flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-slate-200"
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                {showAdvanced ? "Hide" : "Show"} TripoSR Parameters
-              </button>
-
-              {showAdvanced && (
-                <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs">
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-slate-300">MC Resolution</span>
-                    <select
-                      value={mcResolution}
-                      disabled={isProcessing}
-                      onChange={(e) => setMcResolution(Number(e.target.value))}
-                      className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-white"
-                    >
-                      <option value={128}>128 (Fast)</option>
-                      <option value={256}>256 (Verified Default)</option>
-                      <option value={320}>320 (High Detail)</option>
-                    </select>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-slate-300">Chunk Size</span>
-                    <select
-                      value={chunkSize}
-                      disabled={isProcessing}
-                      onChange={(e) => setChunkSize(Number(e.target.value))}
-                      className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-white"
-                    >
-                      <option value={2048}>2048 (Low VRAM)</option>
-                      <option value={4096}>4096 (Verified Default)</option>
-                      <option value={8192}>8192 (High VRAM)</option>
-                    </select>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-slate-300">Foreground Ratio ({foregroundRatio})</span>
-                    <input
-                      type="range"
-                      min="0.6"
-                      max="0.95"
-                      step="0.05"
-                      value={foregroundRatio}
-                      disabled={isProcessing}
-                      onChange={(e) => setForegroundRatio(Number(e.target.value))}
-                      className="accent-indigo-600"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                disabled={items.length === 0 || isProcessing}
-                onClick={handleGenerate}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                {isProcessing ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Reconstructing 3D Model...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-4 w-4" />
-                    {mode === "single"
-                      ? "Generate 3D Model"
-                      : `Generate ${items.length || ""} 3D Models`}
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Single Job Status */}
-        {activeJob && (
-          <GenerationProgress job={activeJob} onRetry={handleGenerate} />
-        )}
-
-        {/* Batch Job Status */}
-        {activeBatch && (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-mono text-slate-400">{activeBatch.batch_id}</p>
-                <h3 className="text-lg font-semibold text-white">
-                  Batch Reconstruction ({activeBatch.completed}/{activeBatch.total} completed)
-                </h3>
-              </div>
-              <StatusIndicator status={activeBatch.status} />
-            </div>
-
-            <div className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950/60">
-              {activeBatch.items.map((item) => (
-                <div
-                  key={item.job_id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-white">{item.model_name}</p>
-                    <p className="text-xs text-slate-400">{item.stage}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <StatusIndicator status={item.status} />
-                    {item.status === "succeeded" && (
-                      <>
-                        <Link
-                          to={`/results/${item.job_id}`}
-                          className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          View 3D
-                        </Link>
-                        {item.download_url && (
-                          <a
-                            href={api.resolveUrl(item.download_url)}
-                            download
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                            GLB
-                          </a>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
               ))}
             </div>
+          )}
 
-            {activeBatch.zip_available && (
-              <BatchDownloadPanel
-                zipUrl={activeBatch.zip_download_url}
-                reportUrl={activeBatch.report_url}
-              />
+          {mode === "single" && items.length > 0 && (
+            <div className="rounded-2xl border border-white/[0.08] bg-[#1C1A18] p-5 flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-[#F4F0EA]">
+                  Ready for 3D reconstruction
+                </p>
+                <p className="text-xs text-[#A8A298] mt-0.5">
+                  Adjust optional TripoSR parameters on the right or click Generate 3D.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isProcessing}
+                onClick={() => setItems([])}
+                className="rounded-full border border-white/[0.1] bg-[#24211E] px-4 py-2 text-xs font-medium text-[#F4F0EA] hover:bg-[#2E2A26] transition-colors cursor-pointer shrink-0"
+              >
+                Upload Another
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Preview & Controls Column */}
+        <div className="lg:col-span-5 space-y-5">
+          {mode === "single" && items.length > 0 && (
+            <ImagePreview
+              src={items[0].localUrl}
+              filename={items[0].file.name}
+              dimensions={
+                items[0].upload
+                  ? `${items[0].upload.width}×${items[0].upload.height}`
+                  : undefined
+              }
+              sizeLabel={`${(items[0].file.size / 1024).toFixed(0)} KB`}
+              disabled={isProcessing}
+              onRemove={() => removeItem(0)}
+              onReplace={() => {
+                setItems([]);
+                setActiveJob(null);
+              }}
+            />
+          )}
+
+          <div className="rounded-2xl border border-white/[0.08] bg-[#1C1A18] p-5 space-y-4">
+            {mode === "single" && (
+              <div>
+                <label className="block text-xs font-medium text-[#A8A298] mb-1.5">
+                  Model Name
+                </label>
+                <input
+                  type="text"
+                  value={modelName}
+                  disabled={isProcessing}
+                  onChange={(e) => setModelName(e.target.value)}
+                  placeholder="Ditto3D_Product"
+                  className="w-full rounded-xl border border-white/[0.09] bg-[#141311] px-3.5 py-2.5 text-sm text-[#F4F0EA] placeholder:text-[#6B655D] focus:border-[#D9B68C]/60 focus:outline-none"
+                />
+              </div>
             )}
+
+            <label className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#141311] px-4 py-3 cursor-pointer">
+              <div>
+                <p className="text-sm font-medium text-[#F4F0EA]">Remove Background</p>
+                <p className="text-xs text-[#8E877D]">Automatic subject isolation</p>
+              </div>
+              <input
+                type="checkbox"
+                checked={removeBackground}
+                disabled={isProcessing}
+                onChange={(e) => setRemoveBackground(e.target.checked)}
+                className="h-4 w-4 accent-[#D9B68C]"
+              />
+            </label>
+
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((v) => !v)}
+              className="inline-flex items-center gap-2 text-xs font-medium text-[#A8A298] hover:text-[#F4F0EA] cursor-pointer"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              {showAdvanced ? "Hide" : "Show"} TripoSR Parameters
+            </button>
+
+            {showAdvanced && (
+              <div className="space-y-3 rounded-xl border border-white/[0.07] bg-[#141311] p-4 text-xs">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-[#C8C0B4]">MC Resolution</span>
+                  <select
+                    value={mcResolution}
+                    disabled={isProcessing}
+                    onChange={(e) => setMcResolution(Number(e.target.value))}
+                    className="rounded-lg border border-white/[0.1] bg-[#1C1A18] px-2.5 py-1.5 text-[#F4F0EA]"
+                  >
+                    <option value={128}>128 (Fast)</option>
+                    <option value={256}>256 (Verified Default)</option>
+                    <option value={320}>320 (High Detail)</option>
+                  </select>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-[#C8C0B4]">Chunk Size</span>
+                  <select
+                    value={chunkSize}
+                    disabled={isProcessing}
+                    onChange={(e) => setChunkSize(Number(e.target.value))}
+                    className="rounded-lg border border-white/[0.1] bg-[#1C1A18] px-2.5 py-1.5 text-[#F4F0EA]"
+                  >
+                    <option value={2048}>2048 (Low VRAM)</option>
+                    <option value={4096}>4096 (Verified Default)</option>
+                    <option value={8192}>8192 (High VRAM)</option>
+                  </select>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-[#C8C0B4]">
+                    Foreground Ratio ({foregroundRatio})
+                  </span>
+                  <input
+                    type="range"
+                    min="0.6"
+                    max="0.95"
+                    step="0.05"
+                    value={foregroundRatio}
+                    disabled={isProcessing}
+                    onChange={(e) => setForegroundRatio(Number(e.target.value))}
+                    className="accent-[#D9B68C]"
+                  />
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={items.length === 0 || isProcessing}
+              onClick={handleGenerate}
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#D9B68C] px-6 py-3.5 text-sm font-semibold text-[#181614] hover:bg-[#E2C29B] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              {isProcessing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Starting Generation...
+                </>
+              ) : (
+                <>
+                  {mode === "single"
+                    ? "Generate 3D"
+                    : `Generate ${items.length || ""} 3D Models`}
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
+            </button>
           </div>
-        )}
-      </main>
+        </div>
+      </div>
+
+      {/* Batch Job Status */}
+      {activeBatch && (
+        <div className="rounded-2xl border border-white/[0.08] bg-[#1C1A18] p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-mono text-[#8E877D]">{activeBatch.batch_id}</p>
+              <h3 className="text-lg font-semibold text-[#F4F0EA]">
+                Batch Reconstruction ({activeBatch.completed}/{activeBatch.total} completed)
+              </h3>
+            </div>
+            <StatusIndicator status={activeBatch.status} />
+          </div>
+
+          <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#141311]">
+            {activeBatch.items.map((item) => (
+              <div
+                key={item.job_id}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+              >
+                <div>
+                  <p className="text-sm font-medium text-[#F4F0EA]">{item.model_name}</p>
+                  <p className="text-xs text-[#A8A298]">{item.stage}</p>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <StatusIndicator status={item.status} />
+                  {item.status === "succeeded" && (
+                    <>
+                      <Link
+                        to={`/results/${item.job_id}`}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#D9B68C] px-3 py-1.5 text-xs font-semibold text-[#181614] hover:bg-[#E2C29B]"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        View 3D
+                      </Link>
+                      {item.download_url && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void downloadFileFromApi(
+                              item.download_url!,
+                              `${item.model_name}.glb`
+                            ).catch((e) =>
+                              setError(e instanceof Error ? e.message : "Download failed")
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-[#24211E] px-3 py-1.5 text-xs font-medium text-[#F4F0EA] hover:bg-[#2E2A26] cursor-pointer"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          GLB
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {activeBatch.zip_available && (
+            <BatchDownloadPanel
+              zipUrl={activeBatch.zip_download_url}
+              reportUrl={activeBatch.report_url}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,40 +1,103 @@
-import { Link, useLocation } from "react-router-dom";
-import { History, Info, LayoutDashboard, Sparkles } from "lucide-react";
 
-const items = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/generate", label: "Generate 3D", icon: Sparkles },
-  { to: "/history", label: "Model History", icon: History },
-  { to: "/about", label: "About Ditto3D", icon: Info },
+import { Home, Layers, LogOut, PlusSquare, User } from "lucide-react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { StudioLogo } from "./StudioLogo";
+
+interface SidebarProps {
+  onLogout?: () => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+}
+
+const navItems = [
+  { to: "/dashboard", label: "Home", icon: Home },
+  { to: "/generate", label: "Create 3D", icon: PlusSquare },
+  { to: "/history", label: "My Models", icon: Layers },
+  { to: "/profile", label: "Profile", icon: User },
 ];
 
-export function Sidebar() {
-  const { pathname } = useLocation();
+export function Sidebar({ onLogout, mobileOpen = false, onCloseMobile }: SidebarProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const handleLogout = () => {
+    onCloseMobile?.();
+    if (onLogout) {
+      onLogout();
+    }
+    navigate("/login");
+  };
+
+  const isItemActive = (to: string) => {
+    if (to === "/history" && location.pathname.startsWith("/results/")) {
+      return true;
+    }
+    return location.pathname === to;
+  };
+
+  const content = (
+    <div className="flex h-full flex-col justify-between bg-[#161513] px-4 py-6 border-r border-white/[0.07]">
+      <div className="space-y-8">
+        <div className="px-2">
+          <NavLink to="/dashboard" onClick={onCloseMobile}>
+            <StudioLogo />
+          </NavLink>
+        </div>
+
+        <nav className="space-y-1.5" aria-label="Studio navigation">
+          {navItems.map(({ to, label, icon: Icon }) => {
+            const active = isItemActive(to);
+            return (
+              <NavLink
+                key={to}
+                to={to}
+                onClick={onCloseMobile}
+                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${active
+                  ? "bg-[#D9B68C] text-[#181614] shadow-sm"
+                  : "text-[#B8B1A6] hover:bg-[#22201D] hover:text-[#F4F0EA]"
+                  }`}
+              >
+                <Icon
+                  className={`h-4 w-4 ${active ? "text-[#181614]" : "text-[#8E877D]"}`}
+                  strokeWidth={1.9}
+                />
+                {label}
+              </NavLink>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="pt-4 border-t border-white/[0.06]">
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#B8B1A6] hover:bg-[#22201D] hover:text-[#F4F0EA] transition-colors cursor-pointer"
+        >
+          <LogOut className="h-4 w-4 text-[#8E877D]" strokeWidth={1.9} />
+          Logout
+        </button>
+      </div>
+    </div>
+  );
 
   return (
-    <aside className="hidden lg:block w-56 shrink-0">
-      <div className="sticky top-24 space-y-1 rounded-2xl border border-slate-800/80 bg-slate-900/50 p-3">
-        <p className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Workspace
-        </p>
-        {items.map(({ to, label, icon: Icon }) => {
-          const active = pathname === to || pathname.startsWith(to + "/");
-          return (
-            <Link
-              key={to}
-              to={to}
-              className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                active
-                  ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/30"
-                  : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-200"
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </Link>
-          );
-        })}
-      </div>
-    </aside>
+    <>
+      {/* Desktop sidebar */}
+      <aside className="hidden lg:block w-60 shrink-0">{content}</aside>
+
+      {/* Mobile drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-black/70 backdrop-blur-xs"
+            onClick={onCloseMobile}
+          />
+          <aside className="relative z-10 w-64 max-w-[80vw] h-full">
+            {content}
+          </aside>
+        </div>
+      )}
+    </>
   );
 }

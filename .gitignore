@@ -29,6 +29,8 @@ storage/reports/*
 backend/uploads/*
 backend/generated/*
 backend/weights/*.ckpt
+backend/weights/**/*.ckpt
+backend/weights/TripoSR/
 backend/weights/*.safetensors
 backend/weights/*.bin
 backend/weights/*.pt
