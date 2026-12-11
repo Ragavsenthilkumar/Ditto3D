@@ -259,7 +259,7 @@ export function Generate() {
                   Ready for 3D reconstruction
                 </p>
                 <p className="text-xs text-[#A8A298] mt-0.5">
-                  Adjust optional TripoSR parameters on the right or click Generate 3D.
+                  Adjust optional Ditto3D parameters on the right or click Generate 3D.
                 </p>
               </div>
               <button
@@ -332,7 +332,7 @@ export function Generate() {
               className="inline-flex items-center gap-2 text-xs font-medium text-[#A8A298] hover:text-[#F4F0EA] cursor-pointer"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              {showAdvanced ? "Hide" : "Show"} TripoSR Parameters
+              {showAdvanced ? "Hide" : "Show"} Ditto3D Parameters
             </button>
 
             {showAdvanced && (

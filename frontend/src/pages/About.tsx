@@ -18,7 +18,7 @@ export function About() {
         <div className="grid gap-6 md:grid-cols-2">
           <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-3">
             <Cpu className="h-6 w-6 text-indigo-400" />
-            <h2 className="text-lg font-semibold text-white">TripoSR Neural Pipeline</h2>
+            <h2 className="text-lg font-semibold text-white">Ditto3D Neural Pipeline</h2>
             <p className="text-sm text-slate-400 leading-relaxed">
               Built on the open-source TripoSR feed-forward 3D reconstruction model
               (Stability AI &amp; Tripo AI / VAST-AI-Research), Ditto3D executes

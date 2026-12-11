@@ -24,7 +24,7 @@ export function Profile({ user, health, onLogout }: ProfileProps) {
           Studio Profile
         </h1>
         <p className="mt-1 text-sm text-[#A8A298]">
-          Manage your local studio session and inspect TripoSR backend capabilities.
+          Manage your local studio session and inspect Ditto3D backend capabilities.
         </p>
       </div>
 
@@ -71,7 +71,7 @@ export function Profile({ user, health, onLogout }: ProfileProps) {
           <div className="flex items-center gap-2">
             <Cpu className="h-4 w-4 text-[#D9B68C]" />
             <h2 className="text-base font-semibold text-[#F4F0EA]">
-              TripoSR Engine Environment
+              Ditto3D Engine Environment
             </h2>
           </div>
 

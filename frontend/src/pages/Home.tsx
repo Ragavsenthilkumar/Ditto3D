@@ -10,9 +10,9 @@ const steps = [
   },
   {
     icon: Cpu,
-    title: "2. TripoSR AI Reconstruction",
+    title: "2. Ditto3D AI Reconstruction",
     description:
-      "Our GPU-accelerated TripoSR pipeline removes the background, predicts 3D geometry, and extracts a high-resolution mesh.",
+      "Our GPU-accelerated Ditto3D pipeline removes the background, predicts 3D geometry, and extracts a high-resolution mesh.",
   },
   {
     icon: Box,
@@ -51,7 +51,7 @@ export function Home() {
         <div className="mx-auto max-w-3xl px-4">
           <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-1.5 text-xs font-medium text-indigo-300 mb-6">
             <Sparkles className="h-3.5 w-3.5" />
-            Ditto3D • Powered by TripoSR & CUDA
+            Ditto3D • AI 3D Reconstruction & CUDA
           </div>
           <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-white">
             Turn Your Images Into 3D Models.
@@ -111,7 +111,7 @@ export function Home() {
             <div>
               <h2 className="text-2xl font-bold text-white">Verified Reconstruction Output</h2>
               <p className="mt-1 text-sm text-slate-400">
-                Benchmarked outputs produced by Ditto3D&apos;s TripoSR pipeline at 256³ marching cubes resolution.
+                Benchmarked outputs produced by Ditto3D&apos;s reconstruction pipeline at 256³ marching cubes resolution.
               </p>
             </div>
             <Link
@@ -175,7 +175,7 @@ export function Home() {
 
       {/* Footer */}
       <footer className="border-t border-slate-800/80 pt-8 text-center text-xs text-slate-500">
-        <p>Ditto3D — AI Image-to-3D Reconstruction Platform • Powered by TripoSR</p>
+        <p>Ditto3D — AI Image-to-3D Reconstruction Platform</p>
       </footer>
     </div>
   );

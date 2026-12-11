@@ -101,7 +101,7 @@ export function Auth({ onStartLocalSession }: AuthProps) {
           </div>
 
           <div className="relative z-10 text-xs text-[#A8A298]">
-            Powered by TripoSR Reconstruction Pipeline
+            Powered by Ditto3D Reconstruction Pipeline
           </div>
         </div>
 

@@ -27,7 +27,7 @@ function derivePipelineSteps(
     return [
       { label: "Uploading image", state: "active" },
       { label: "Initializing reconstruction pipeline", state: "pending" },
-      { label: "Running TripoSR reconstruction", state: "pending" },
+      { label: "Running Ditto3D reconstruction", state: "pending" },
       { label: "Validating & finalizing 3D mesh", state: "pending" },
     ];
   }
@@ -37,7 +37,7 @@ function derivePipelineSteps(
     return [
       { label: "Uploading image", state: "done" },
       { label: "Initializing reconstruction pipeline", state: "done" },
-      { label: "Running TripoSR reconstruction", state: "done" },
+      { label: "Running Ditto3D reconstruction", state: "done" },
       { label: "Validating & finalizing 3D mesh", state: "done" },
     ];
   }
@@ -46,7 +46,7 @@ function derivePipelineSteps(
     return [
       { label: "Uploading image", state: "done" },
       { label: "Initializing reconstruction pipeline", state: "done" },
-      { label: "Running TripoSR reconstruction", state: "failed" },
+      { label: "Running Ditto3D reconstruction", state: "failed" },
       { label: "Validating & finalizing 3D mesh", state: "pending" },
     ];
   }
@@ -63,7 +63,7 @@ function derivePipelineSteps(
       state: isReconstructing ? "done" : "active",
     },
     {
-      label: "Running TripoSR reconstruction",
+      label: "Running Ditto3D reconstruction",
       state: isFinalizing ? "done" : isReconstructing ? "active" : "pending",
     },
     {
@@ -103,7 +103,7 @@ export function GenerationProgress({
             {isDone
               ? "Your 3D mesh has been reconstructed and validated."
               : isFailed
-              ? "An error occurred during TripoSR reconstruction."
+              ? "An error occurred during Ditto3D reconstruction."
               : "Please wait while we process your image."}
           </p>
         </div>
@@ -256,7 +256,7 @@ export function GenerationProgress({
               Reconstruction Error Details
             </p>
             <pre className="max-h-40 overflow-auto whitespace-pre-wrap text-xs text-[#E6A49E]/90 font-mono">
-              {job?.error || "An unknown error occurred during TripoSR reconstruction."}
+              {job?.error || "An unknown error occurred during Ditto3D reconstruction."}
             </pre>
             <div className="flex flex-wrap gap-3 pt-1">
               {onRetry && (

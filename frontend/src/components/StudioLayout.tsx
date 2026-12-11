@@ -54,22 +54,17 @@ export function StudioLayout({
             <button
               type="button"
               onClick={() => setShowStatusPopover((v) => !v)}
-              title="Backend & TripoSR Status"
+              title="Backend & Ditto3D Status"
               className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.08] bg-[#1C1A18] text-[#B8B1A6] hover:text-[#F4F0EA] hover:border-white/[0.15] transition-colors cursor-pointer"
             >
               <Bell className="h-4 w-4" strokeWidth={1.8} />
-              <span
-                className={`absolute top-2 right-2 h-2 w-2 rounded-full ${
-                  isOnline ? "bg-[#7EA878]" : "bg-[#D9B68C]"
-                }`}
-              />
             </button>
 
             {showStatusPopover && (
               <div className="absolute right-0 top-12 w-72 rounded-2xl border border-white/[0.09] bg-[#1C1A18] p-4 shadow-2xl z-50 text-xs space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[#F4F0EA]">
-                    TripoSR Engine Status
+                    Ditto3D Engine Status
                   </span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${

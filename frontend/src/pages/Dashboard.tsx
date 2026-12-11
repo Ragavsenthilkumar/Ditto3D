@@ -66,7 +66,7 @@ export function Dashboard({ health }: DashboardProps) {
             from Images
           </h1>
           <p className="text-sm text-[#B8B1A6] max-w-md leading-relaxed">
-            Upload a product image, generate a detailed 3D GLB model with TripoSR,
+            Upload a product image, generate a detailed 3D GLB model with Ditto3D,
             inspect it in the studio viewer, and download it.
           </p>
           <div className="pt-1 flex flex-wrap items-center gap-4">
