@@ -67,10 +67,16 @@ class JobService:
         self._batches: Dict[str, Dict[str, Any]] = {}
         self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ditto3d-job")
 
-    def submit_single_job(self, req: GenerationRequest) -> GenerationJobResponse:
+    def submit_single_job(
+        self, req: GenerationRequest, user_id: Optional[str] = None
+    ) -> GenerationJobResponse:
         """Queue a single-image 3D reconstruction job."""
         # Validate upload exists before creating job
         input_path = self.image_service.get_upload_image_path(req.upload_id)
+        if user_id is not None:
+            owner = self.image_service.get_upload_owner(req.upload_id)
+            if owner != user_id:
+                raise PermissionError("You do not have permission to use this upload.")
 
         with self._lock:
             for jid, job in self._jobs.items():
@@ -90,6 +96,7 @@ class JobService:
             record: Dict[str, Any] = {
                 "job_id": job_id,
                 "upload_id": req.upload_id,
+                "user_id": user_id,
                 "status": JobStatus.QUEUED.value,
                 "stage": "Queued for reconstruction",
                 "model_name": model_name,
@@ -157,16 +164,22 @@ class JobService:
             self._jobs[job_id] = record
             self.history.save_metadata(job_id, record)
 
-    def get_job(self, job_id: str) -> Optional[GenerationJobResponse]:
+    def get_job(
+        self, job_id: str, user_id: Optional[str] = None
+    ) -> Optional[GenerationJobResponse]:
         with self._lock:
             record = self._jobs.get(job_id)
         if not record:
             record = self.history.load_metadata(job_id)
         if not record:
             return None
+        if user_id is not None and record.get("user_id") != user_id:
+            raise PermissionError("You do not have permission to access this job.")
         return self._to_job_response(record)
 
-    def submit_batch_job(self, req: BatchGenerationRequest) -> BatchGenerationResponse:
+    def submit_batch_job(
+        self, req: BatchGenerationRequest, user_id: Optional[str] = None
+    ) -> BatchGenerationResponse:
         """Queue a batch of image-to-3D reconstructions with ZIP + JSON report."""
         batch_id = f"batch_{uuid.uuid4().hex[:10]}"
         now = _utc_now()
@@ -174,11 +187,16 @@ class JobService:
 
         for upload_id in req.upload_ids:
             input_path = self.image_service.get_upload_image_path(upload_id)
+            if user_id is not None:
+                owner = self.image_service.get_upload_owner(upload_id)
+                if owner != user_id:
+                    raise PermissionError("You do not have permission to use one or more uploads.")
             job_id = uuid.uuid4().hex[:12]
             model_name = f"Ditto3D_{input_path.stem}"
             job_record: Dict[str, Any] = {
                 "job_id": job_id,
                 "upload_id": upload_id,
+                "user_id": user_id,
                 "status": JobStatus.QUEUED.value,
                 "stage": "Queued in batch",
                 "model_name": model_name,
@@ -198,6 +216,7 @@ class JobService:
 
         batch_record: Dict[str, Any] = {
             "batch_id": batch_id,
+            "user_id": user_id,
             "status": JobStatus.QUEUED.value,
             "job_ids": [j["job_id"] for j in item_jobs],
             "created_at": now,
@@ -275,11 +294,15 @@ class JobService:
             self._batches[batch_id]["zip_download_url"] = f"/api/download/batch/{batch_id}"
             self._batches[batch_id]["report_url"] = f"/api/download/batch/{batch_id}/report"
 
-    def get_batch(self, batch_id: str) -> Optional[BatchGenerationResponse]:
+    def get_batch(
+        self, batch_id: str, user_id: Optional[str] = None
+    ) -> Optional[BatchGenerationResponse]:
         with self._lock:
             batch = self._batches.get(batch_id)
         if not batch:
             return None
+        if user_id is not None and batch.get("user_id") != user_id:
+            raise PermissionError("You do not have permission to access this batch.")
 
         items: List[BatchItemStatus] = []
         succeeded = 0

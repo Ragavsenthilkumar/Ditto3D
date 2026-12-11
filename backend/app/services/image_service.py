@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,7 +37,9 @@ class ImageService:
         self.settings = settings or get_settings()
         self.paths = paths or StoragePaths()
 
-    def save_upload(self, filename: str, content: bytes) -> StoredUpload:
+    def save_upload(
+        self, filename: str, content: bytes, user_id: Optional[str] = None
+    ) -> StoredUpload:
         """Validate and persist an uploaded image."""
         if not content:
             raise ValueError("Uploaded file is empty.")
@@ -52,6 +55,10 @@ class ImageService:
         dest_dir = self.paths.upload_dir(upload_id)
         dest_path = dest_dir / safe_name
         dest_path.write_bytes(content)
+        if user_id is not None:
+            (dest_dir / "owner.json").write_text(
+                json.dumps({"user_id": user_id}), encoding="utf-8"
+            )
 
         try:
             with Image.open(dest_path) as img:
@@ -90,6 +97,18 @@ class ImageService:
         if not candidates:
             raise FileNotFoundError(f"No uploaded image found for upload_id '{upload_id}'.")
         return candidates[0]
+
+    def get_upload_owner(self, upload_id: str) -> Optional[str]:
+        """Return the owner user_id for an upload, or None if missing."""
+        safe_id = self.paths._sanitize_id(upload_id)
+        owner_file = self.paths.uploads / safe_id / "owner.json"
+        if not owner_file.is_file():
+            return None
+        try:
+            data = json.loads(owner_file.read_text(encoding="utf-8"))
+            return data.get("user_id")
+        except Exception:
+            return None
 
     @staticmethod
     def remove_background(input_path: Path, output_path: Path) -> Path:

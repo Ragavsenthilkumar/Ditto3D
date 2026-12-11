@@ -17,7 +17,15 @@ frontend/.vite/
 # Environment & Secrets
 .env
 backend/.env
+admin-dashboard/backend/.env
 *.local
+*.db
+*.sqlite
+*.sqlite3
+
+# Admin Dashboard Node
+admin-dashboard/frontend/node_modules/
+admin-dashboard/frontend/dist/
 
 # Storage, Uploads, Generated Models & Weights
 storage/uploads/*

@@ -1,10 +1,10 @@
 
-import { Home, Layers, LogOut, PlusSquare, User } from "lucide-react";
+import { Box, Home, Layers, LogOut, PlusSquare, User } from "lucide-react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { StudioLogo } from "./StudioLogo";
 
 interface SidebarProps {
-  onLogout?: () => void;
+  onLogout?: () => Promise<void> | void;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
 }
@@ -13,6 +13,7 @@ const navItems = [
   { to: "/dashboard", label: "Home", icon: Home },
   { to: "/generate", label: "Create 3D", icon: PlusSquare },
   { to: "/history", label: "My Models", icon: Layers },
+  { to: "/viewer", label: "3D Viewer", icon: Box },
   { to: "/profile", label: "Profile", icon: User },
 ];
 
@@ -20,12 +21,12 @@ export function Sidebar({ onLogout, mobileOpen = false, onCloseMobile }: Sidebar
   const navigate = useNavigate();
   const location = useLocation();
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     onCloseMobile?.();
     if (onLogout) {
-      onLogout();
+      await onLogout();
     }
-    navigate("/login");
+    navigate("/login", { replace: true });
   };
 
   const isItemActive = (to: string) => {
@@ -84,7 +85,7 @@ export function Sidebar({ onLogout, mobileOpen = false, onCloseMobile }: Sidebar
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="hidden lg:block w-60 shrink-0">{content}</aside>
+      <aside className="hidden lg:block w-60 shrink-0 sticky top-0 h-screen">{content}</aside>
 
       {/* Mobile drawer */}
       {mobileOpen && (

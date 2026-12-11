@@ -1,74 +1,142 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
-  ArrowRight,
+  CheckCircle2,
   Eye,
   EyeOff,
   Info,
+  Loader2,
   Lock,
   Mail,
   User,
 } from "lucide-react";
 import { StudioLogo } from "../components/StudioLogo";
+import type { AuthUser, RegisterResponse } from "../types/api";
 
 interface AuthProps {
-  onStartLocalSession: (email: string, name?: string, rememberMe?: boolean) => void;
+  onLogin: (email: string, password: string) => Promise<AuthUser>;
+  onRegister: (
+    username: string,
+    email: string,
+    password: string
+  ) => Promise<RegisterResponse>;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function Auth({ onStartLocalSession }: AuthProps) {
+function evaluatePasswordStrength(password: string): {
+  score: number;
+  label: string;
+  colorClass: string;
+  valid: boolean;
+} {
+  if (!password) {
+    return { score: 0, label: "", colorClass: "bg-white/10", valid: false };
+  }
+  const hasLen = password.length >= 8;
+  const hasUpper = /[A-Z]/.test(password);
+  const hasLower = /[a-z]/.test(password);
+  const hasNumOrSym = /[\d\W_]/.test(password);
+  const score = [hasLen, hasUpper, hasLower, hasNumOrSym].filter(Boolean).length;
+
+  if (score <= 1) {
+    return { score, label: "Weak", colorClass: "bg-[#C76C63]", valid: false };
+  }
+  if (score === 2) {
+    return { score, label: "Fair", colorClass: "bg-[#D9B68C]", valid: false };
+  }
+  if (score === 3) {
+    return { score, label: "Good", colorClass: "bg-[#B2C98A]", valid: false };
+  }
+  return { score, label: "Strong", colorClass: "bg-[#7EA878]", valid: true };
+}
+
+export function Auth({ onLogin, onRegister }: AuthProps) {
   const navigate = useNavigate();
   const [tab, setTab] = useState<"login" | "signup">("login");
-  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
-  const [authReadyForLocalSession, setAuthReadyForLocalSession] = useState(false);
+
+  const strength = useMemo(() => evaluatePasswordStrength(password), [password]);
 
   const switchTab = (next: "login" | "signup") => {
+    if (submitting) return;
     setTab(next);
     setFormError(null);
+    setSuccessMessage(null);
     setInfoMessage(null);
-    setAuthReadyForLocalSession(false);
+    setPassword("");
+    setConfirmPassword("");
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setFormError(null);
+    setSuccessMessage(null);
     setInfoMessage(null);
 
-    if (tab === "signup" && name.trim().length < 2) {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanName = username.trim();
+
+    if (tab === "signup" && cleanName.length < 2) {
       setFormError("Please enter your full name (at least 2 characters).");
       return;
     }
 
-    if (!EMAIL_RE.test(email.trim())) {
+    if (!EMAIL_RE.test(cleanEmail)) {
       setFormError("Please enter a valid email address.");
       return;
     }
 
-    if (password.length < 6) {
-      setFormError("Password must be at least 6 characters.");
+    if (tab === "signup") {
+      if (!strength.valid) {
+        setFormError(
+          "Password must be at least 8 characters and include uppercase, lowercase, and a number or symbol."
+        );
+        return;
+      }
+      if (password !== confirmPassword) {
+        setFormError("Passwords do not match.");
+        return;
+      }
+    } else if (!password) {
+      setFormError("Please enter your password.");
       return;
     }
 
-    // The current Ditto3D FastAPI backend does not expose /api/auth/login or /api/auth/register.
-    // Rather than faking a backend authentication response, we inform the user and allow entering a local studio session.
-    setAuthReadyForLocalSession(true);
-    setInfoMessage(
-      "Backend authentication endpoints (/api/auth/login, /api/auth/register) are not implemented on the Ditto3D server yet. Your form passed validation—continue into a local studio session below."
-    );
-  };
-
-  const handleEnterStudio = () => {
-    const cleanEmail = email.trim() || "designer@ditto3d.studio";
-    onStartLocalSession(cleanEmail, name.trim() || undefined, rememberMe);
-    navigate("/dashboard");
+    setSubmitting(true);
+    try {
+      if (tab === "signup") {
+        await onRegister(cleanName, cleanEmail, password);
+        setTab("login");
+        setPassword("");
+        setConfirmPassword("");
+        setSuccessMessage(
+          "Account created successfully. Please log in with your email and password."
+        );
+      } else {
+        await onLogin(cleanEmail, password);
+        navigate("/dashboard", { replace: true });
+      }
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : "We couldn't connect to the server. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -112,6 +180,7 @@ export function Auth({ onStartLocalSession }: AuthProps) {
             <div className="grid grid-cols-2 rounded-xl border border-white/[0.08] bg-[#131210] p-1">
               <button
                 type="button"
+                disabled={submitting}
                 onClick={() => switchTab("login")}
                 className={`rounded-lg py-2.5 text-sm font-medium transition-all cursor-pointer ${
                   tab === "login"
@@ -123,6 +192,7 @@ export function Auth({ onStartLocalSession }: AuthProps) {
               </button>
               <button
                 type="button"
+                disabled={submitting}
                 onClick={() => switchTab("signup")}
                 className={`rounded-lg py-2.5 text-sm font-medium transition-all cursor-pointer ${
                   tab === "signup"
@@ -141,7 +211,7 @@ export function Auth({ onStartLocalSession }: AuthProps) {
               <p className="text-sm text-[#A8A298]">
                 {tab === "login"
                   ? "Login to your Ditto3D studio workspace."
-                  : "Set up your profile to organize and export 3D models."}
+                  : "Register an account to generate, organize, and export 3D models."}
               </p>
             </div>
 
@@ -152,22 +222,17 @@ export function Auth({ onStartLocalSession }: AuthProps) {
               </div>
             )}
 
+            {successMessage && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-[#6F966A]/40 bg-[#4D6B49]/20 px-3.5 py-3 text-xs text-[#B2D3AC]">
+                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{successMessage}</span>
+              </div>
+            )}
+
             {infoMessage && (
-              <div className="rounded-xl border border-[#D9B68C]/30 bg-[#D9B68C]/10 px-4 py-3 text-xs text-[#E8D5BD] space-y-2.5">
-                <div className="flex items-start gap-2.5">
-                  <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#D9B68C]" />
-                  <span>{infoMessage}</span>
-                </div>
-                {authReadyForLocalSession && (
-                  <button
-                    type="button"
-                    onClick={handleEnterStudio}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#D9B68C] px-4 py-2 text-xs font-semibold text-[#181614] hover:bg-[#E2C29B] transition-colors cursor-pointer"
-                  >
-                    Continue to Studio (Local Session)
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                )}
+              <div className="flex items-start gap-2.5 rounded-xl border border-[#D9B68C]/30 bg-[#D9B68C]/10 px-4 py-3 text-xs text-[#E8D5BD]">
+                <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#D9B68C]" />
+                <span>{infoMessage}</span>
               </div>
             )}
 
@@ -185,10 +250,11 @@ export function Auth({ onStartLocalSession }: AuthProps) {
                     <input
                       id="auth-name"
                       type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      value={username}
+                      disabled={submitting}
+                      onChange={(e) => setUsername(e.target.value)}
                       placeholder="Kavya Sharma"
-                      className="w-full rounded-xl border border-white/[0.09] bg-[#141311] pl-10 pr-4 py-3 text-sm text-[#F4F0EA] placeholder:text-[#6B655D] focus:border-[#D9B68C]/60 focus:outline-none transition-colors"
+                      className="w-full rounded-xl border border-white/[0.09] bg-[#141311] pl-10 pr-4 py-3 text-sm text-[#F4F0EA] placeholder:text-[#6B655D] focus:border-[#D9B68C]/60 focus:outline-none transition-colors disabled:opacity-60"
                     />
                   </div>
                 </div>
@@ -207,9 +273,10 @@ export function Auth({ onStartLocalSession }: AuthProps) {
                     id="auth-email"
                     type="email"
                     value={email}
+                    disabled={submitting}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="designer@ditto3d.studio"
-                    className="w-full rounded-xl border border-white/[0.09] bg-[#141311] pl-10 pr-4 py-3 text-sm text-[#F4F0EA] placeholder:text-[#6B655D] focus:border-[#D9B68C]/60 focus:outline-none transition-colors"
+                    className="w-full rounded-xl border border-white/[0.09] bg-[#141311] pl-10 pr-4 py-3 text-sm text-[#F4F0EA] placeholder:text-[#6B655D] focus:border-[#D9B68C]/60 focus:outline-none transition-colors disabled:opacity-60"
                   />
                 </div>
               </div>
@@ -227,9 +294,10 @@ export function Auth({ onStartLocalSession }: AuthProps) {
                     id="auth-password"
                     type={showPassword ? "text" : "password"}
                     value={password}
+                    disabled={submitting}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full rounded-xl border border-white/[0.09] bg-[#141311] pl-10 pr-11 py-3 text-sm text-[#F4F0EA] placeholder:text-[#6B655D] focus:border-[#D9B68C]/60 focus:outline-none transition-colors"
+                    className="w-full rounded-xl border border-white/[0.09] bg-[#141311] pl-10 pr-11 py-3 text-sm text-[#F4F0EA] placeholder:text-[#6B655D] focus:border-[#D9B68C]/60 focus:outline-none transition-colors disabled:opacity-60"
                   />
                   <button
                     type="button"
@@ -244,67 +312,122 @@ export function Auth({ onStartLocalSession }: AuthProps) {
                     )}
                   </button>
                 </div>
+
+                {tab === "signup" && password.length > 0 && (
+                  <div className="mt-2 space-y-1">
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {[1, 2, 3, 4].map((step) => (
+                        <div
+                          key={step}
+                          className={`h-1 rounded-full transition-colors ${
+                            strength.score >= step ? strength.colorClass : "bg-white/10"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-[#A8A298]">
+                      Strength: <span className="text-[#F4F0EA]">{strength.label}</span> (8+ chars, upper, lower, number or symbol)
+                    </p>
+                  </div>
+                )}
               </div>
 
-              <div className="flex items-center justify-between text-xs pt-0.5">
-                <label className="inline-flex items-center gap-2 text-[#B8B1A6] cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-4 w-4 rounded border-white/20 bg-[#141311] accent-[#D9B68C]"
-                  />
-                  Remember me
-                </label>
+              {tab === "signup" && (
+                <div>
+                  <label
+                    htmlFor="auth-confirm-password"
+                    className="block text-xs font-medium text-[#C8C0B4] mb-1.5"
+                  >
+                    Confirm Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8E877D]" />
+                    <input
+                      id="auth-confirm-password"
+                      type={showConfirmPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      disabled={submitting}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full rounded-xl border border-white/[0.09] bg-[#141311] pl-10 pr-11 py-3 text-sm text-[#F4F0EA] placeholder:text-[#6B655D] focus:border-[#D9B68C]/60 focus:outline-none transition-colors disabled:opacity-60"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((v) => !v)}
+                      aria-label={
+                        showConfirmPassword ? "Hide confirm password" : "Show confirm password"
+                      }
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#8E877D] hover:text-[#F4F0EA] cursor-pointer"
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
 
-                {tab === "login" && (
+              {tab === "login" && (
+                <div className="flex items-center justify-end text-xs pt-0.5">
                   <button
                     type="button"
-                    onClick={() => {
-                      setFormError(null);
-                      setAuthReadyForLocalSession(false);
+                    onClick={() =>
                       setInfoMessage(
-                        "Password reset requires backend authentication APIs (/api/auth/forgot-password), which are not yet implemented in the Ditto3D backend."
-                      );
-                    }}
+                        "Password recovery email is not configured on this server yet. Please contact your administrator if you need help."
+                      )
+                    }
                     className="text-[#D9B68C] hover:text-[#E2C29B] transition-colors cursor-pointer"
                   >
                     Forgot password?
                   </button>
-                )}
-              </div>
+                </div>
+              )}
 
               <button
                 type="submit"
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#D9B68C] px-5 py-3 text-sm font-semibold text-[#181614] hover:bg-[#E2C29B] transition-colors cursor-pointer"
+                disabled={submitting}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#D9B68C] py-3.5 text-sm font-semibold text-[#181614] hover:bg-[#E2C29B] disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-sm"
               >
-                {tab === "login" ? "Login" : "Sign Up"}
-                <ArrowRight className="h-4 w-4" />
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {tab === "login" ? "Signing In..." : "Creating Account..."}
+                  </>
+                ) : tab === "login" ? (
+                  "Login"
+                ) : (
+                  "Create Account"
+                )}
               </button>
             </form>
 
-            <div className="pt-2 border-t border-white/[0.06] flex flex-col items-center gap-3 text-xs text-[#A8A298]">
-              <p>
-                {tab === "login"
-                  ? "Don't have an account?"
-                  : "Already have an account?"}{" "}
-                <button
-                  type="button"
-                  onClick={() => switchTab(tab === "login" ? "signup" : "login")}
-                  className="font-medium text-[#D9B68C] hover:text-[#E2C29B] cursor-pointer"
-                >
-                  {tab === "login" ? "Sign Up" : "Login"}
-                </button>
-              </p>
-
-              <button
-                type="button"
-                onClick={handleEnterStudio}
-                className="text-[#8E877D] hover:text-[#D9B68C] underline underline-offset-4 transition-colors cursor-pointer"
-              >
-                Skip to Studio Workspace (No Backend Auth)
-              </button>
-            </div>
+            <p className="text-center text-xs text-[#8E877D]">
+              {tab === "login" ? (
+                <>
+                  Don&apos;t have an account?{" "}
+                  <button
+                    type="button"
+                    onClick={() => switchTab("signup")}
+                    className="font-medium text-[#D9B68C] hover:text-[#E2C29B] cursor-pointer"
+                  >
+                    Sign up
+                  </button>
+                </>
+              ) : (
+                <>
+                  Already have an account?{" "}
+                  <button
+                    type="button"
+                    onClick={() => switchTab("login")}
+                    className="font-medium text-[#D9B68C] hover:text-[#E2C29B] cursor-pointer"
+                  >
+                    Login
+                  </button>
+                </>
+              )}
+            </p>
           </div>
         </div>
       </div>

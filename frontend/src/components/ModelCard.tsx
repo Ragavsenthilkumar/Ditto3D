@@ -68,7 +68,7 @@ export function ModelCard({ item, onDelete, onDownloadError }: ModelCardProps) {
           )}
         </div>
 
-        <div className="flex items-center gap-2 pt-3 border-t border-white/[0.06]">
+        <div className="flex min-h-[45px] items-center gap-2 pt-3 border-t border-white/[0.06]">
           {item.status === "succeeded" && (
             <>
               <Link

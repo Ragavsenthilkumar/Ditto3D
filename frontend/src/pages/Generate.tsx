@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -42,6 +42,14 @@ export function Generate() {
   const [error, setError] = useState<string | null>(null);
   const [activeJob, setActiveJob] = useState<GenerationJobResponse | null>(null);
   const [activeBatch, setActiveBatch] = useState<BatchGenerationResponse | null>(null);
+  const itemsRef = useRef<SelectedItem[]>([]);
+  itemsRef.current = items;
+
+  useEffect(() => {
+    return () => {
+      itemsRef.current.forEach((item) => URL.revokeObjectURL(item.localUrl));
+    };
+  }, []);
 
   const isProcessing =
     submitting ||
@@ -98,7 +106,10 @@ export function Generate() {
       localUrl: URL.createObjectURL(file),
     }));
     if (mode === "single") {
-      setItems([next[0]]);
+      setItems((prev) => {
+        prev.forEach((item) => URL.revokeObjectURL(item.localUrl));
+        return [next[0]];
+      });
       setModelName(`Ditto3D_${next[0].file.name.replace(/\.[^.]+$/, "")}`);
     } else {
       setItems((prev) => [...prev, ...next]);
@@ -106,7 +117,11 @@ export function Generate() {
   };
 
   const removeItem = (idx: number) => {
-    setItems((prev) => prev.filter((_, i) => i !== idx));
+    setItems((prev) => {
+      const target = prev[idx];
+      if (target) URL.revokeObjectURL(target.localUrl);
+      return prev.filter((_, i) => i !== idx);
+    });
   };
 
   const handleGenerate = async () => {
@@ -186,7 +201,10 @@ export function Generate() {
             disabled={isProcessing}
             onClick={() => {
               setMode("single");
-              setItems((prev) => prev.slice(0, 1));
+              setItems((prev) => {
+                prev.slice(1).forEach((item) => URL.revokeObjectURL(item.localUrl));
+                return prev.slice(0, 1);
+              });
               setActiveBatch(null);
             }}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
@@ -265,7 +283,12 @@ export function Generate() {
               <button
                 type="button"
                 disabled={isProcessing}
-                onClick={() => setItems([])}
+                onClick={() =>
+                  setItems((prev) => {
+                    prev.forEach((item) => URL.revokeObjectURL(item.localUrl));
+                    return [];
+                  })
+                }
                 className="rounded-full border border-white/[0.1] bg-[#24211E] px-4 py-2 text-xs font-medium text-[#F4F0EA] hover:bg-[#2E2A26] transition-colors cursor-pointer shrink-0"
               >
                 Upload Another
@@ -289,7 +312,10 @@ export function Generate() {
               disabled={isProcessing}
               onRemove={() => removeItem(0)}
               onReplace={() => {
-                setItems([]);
+                setItems((prev) => {
+                  prev.forEach((item) => URL.revokeObjectURL(item.localUrl));
+                  return [];
+                });
                 setActiveJob(null);
               }}
             />
@@ -424,9 +450,9 @@ export function Generate() {
                 key={item.job_id}
                 className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
               >
-                <div>
-                  <p className="text-sm font-medium text-[#F4F0EA]">{item.model_name}</p>
-                  <p className="text-xs text-[#A8A298]">{item.stage}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-[#F4F0EA]">{item.model_name}</p>
+                  <p className="truncate text-xs text-[#A8A298]">{item.stage}</p>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <StatusIndicator status={item.status} />

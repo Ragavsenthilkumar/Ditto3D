@@ -1,19 +1,15 @@
-import { Sidebar } from "../components/Sidebar";
 import { Box, Cpu, Layers, ShieldCheck } from "lucide-react";
 
 export function About() {
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 flex gap-8">
-      <Sidebar />
-
-      <main className="flex-1 min-w-0 space-y-8">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-8 space-y-4">
-          <h1 className="text-3xl font-bold text-white">About Ditto3D</h1>
-          <p className="text-slate-300 leading-relaxed">
-            Ditto3D is a modular AI Image-to-3D reconstruction platform that converts
-            single or batched 2D product images into interactive, standard GLB 3D meshes.
-          </p>
-        </div>
+    <div className="max-w-5xl space-y-6">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#1C1A18] p-7 space-y-3">
+        <h1 className="font-serif-display text-3xl font-semibold text-[#F4F0EA]">About Ditto3D</h1>
+        <p className="text-sm text-[#B8B1A6] leading-relaxed">
+          Ditto3D is a modular AI Image-to-3D reconstruction platform that converts
+          single or batched 2D product images into interactive, standard GLB 3D meshes.
+        </p>
+      </div>
 
         <div className="grid gap-6 md:grid-cols-2">
           <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-3">
@@ -57,7 +53,6 @@ export function About() {
             </p>
           </div>
         </div>
-      </main>
     </div>
   );
 }

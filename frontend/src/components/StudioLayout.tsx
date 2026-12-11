@@ -11,7 +11,7 @@ interface StudioLayoutProps {
   user: StudioUser | null;
   health: HealthResponse | null;
   healthError?: string | null;
-  onLogout: () => void;
+  onLogout: () => Promise<void> | void;
 }
 
 export function StudioLayout({
@@ -25,7 +25,7 @@ export function StudioLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showStatusPopover, setShowStatusPopover] = useState(false);
 
-  const initial = (user?.name || user?.email || "D").charAt(0).toUpperCase();
+  const initial = (user?.username || user?.email || "D").charAt(0).toUpperCase();
   const isOnline = Boolean(health && !healthError);
 
   return (
@@ -103,7 +103,7 @@ export function StudioLayout({
 
             <Link
               to="/profile"
-              title={user?.name || "Studio Profile"}
+              title={user?.username || "Studio Profile"}
               className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#D9B68C] text-sm font-semibold text-[#181614] hover:bg-[#E2C29B] transition-colors"
             >
               {initial}

@@ -98,7 +98,7 @@ export function DownloadPanel({ job }: DownloadPanelProps) {
               <Calendar className="h-3.5 w-3.5" />
               Created
             </span>
-            <span className="font-medium text-[#F4F0EA]">{formattedDate}</span>
+            <span className="font-medium text-[#F4F0EA] text-right">{formattedDate}</span>
           </div>
 
           {job.mesh_info && (

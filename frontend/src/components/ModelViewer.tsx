@@ -14,12 +14,94 @@ import {
   ZoomOut,
 } from "lucide-react";
 
+export interface ModelStats {
+  vertices: number;
+  faces: number;
+}
+
 interface ModelViewerProps {
   modelUrl: string;
   modelName?: string;
+  onModelStats?: (stats: ModelStats) => void;
 }
 
-export function ModelViewer({ modelUrl, modelName }: ModelViewerProps) {
+const TEXTURE_KEYS = [
+  "map",
+  "normalMap",
+  "roughnessMap",
+  "metalnessMap",
+  "emissiveMap",
+  "aoMap",
+  "alphaMap",
+  "bumpMap",
+  "displacementMap",
+  "envMap",
+  "lightMap",
+] as const;
+
+function disposeMaterial(mat: THREE.Material) {
+  const record = mat as unknown as Record<string, unknown>;
+  for (const key of TEXTURE_KEYS) {
+    const tex = record[key];
+    if (tex instanceof THREE.Texture) {
+      tex.dispose();
+    }
+  }
+  mat.dispose();
+}
+
+function disposeObject3D(root: THREE.Object3D | null) {
+  if (!root) return;
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.geometry) {
+      mesh.geometry.dispose();
+    }
+    if (mesh.material) {
+      if (Array.isArray(mesh.material)) {
+        mesh.material.forEach(disposeMaterial);
+      } else {
+        disposeMaterial(mesh.material);
+      }
+    }
+  });
+}
+
+function extractModelStats(root: THREE.Object3D): ModelStats {
+  let vertices = 0;
+  let faces = 0;
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    const pos = mesh.geometry.getAttribute("position");
+    const vertCount = pos ? pos.count : 0;
+    vertices += vertCount;
+    if (mesh.geometry.index) {
+      faces += Math.floor(mesh.geometry.index.count / 3);
+    } else {
+      faces += Math.floor(vertCount / 3);
+    }
+  });
+  return { vertices, faces };
+}
+
+function applyWireframeToObject(root: THREE.Object3D | null, enabled: boolean) {
+  if (!root) return;
+  root.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      const mat = (obj as THREE.Mesh).material;
+      if (Array.isArray(mat)) {
+        mat.forEach((m) => {
+          if ("wireframe" in m) (m as THREE.MeshStandardMaterial).wireframe = enabled;
+        });
+      } else if (mat && "wireframe" in mat) {
+        (mat as THREE.MeshStandardMaterial).wireframe = enabled;
+      }
+    }
+  });
+}
+
+export function ModelViewer({ modelUrl, modelName, onModelStats }: ModelViewerProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -27,17 +109,24 @@ export function ModelViewer({ modelUrl, modelName }: ModelViewerProps) {
   const gridRef = useRef<THREE.GridHelper | null>(null);
   const floorRef = useRef<THREE.Mesh | null>(null);
   const modelGroupRef = useRef<THREE.Group | null>(null);
+  const defaultCameraPosRef = useRef(new THREE.Vector3(1.9, 1.25, 2.3));
+  const defaultTargetRef = useRef(new THREE.Vector3(0, 0, 0));
+  const zoomBoundsRef = useRef({ min: 0.4, max: 10 });
+  const wireframeRef = useRef(false);
+  const onModelStatsRef = useRef(onModelStats);
+  onModelStatsRef.current = onModelStats;
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showGrid, setShowGrid] = useState(false);
   const [wireframe, setWireframe] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  wireframeRef.current = wireframe;
 
   const resetCamera = () => {
     if (!cameraRef.current || !controlsRef.current) return;
-    cameraRef.current.position.set(1.9, 1.25, 2.3);
-    controlsRef.current.target.set(0, 0, 0);
+    cameraRef.current.position.copy(defaultCameraPosRef.current);
+    controlsRef.current.target.copy(defaultTargetRef.current);
     controlsRef.current.update();
   };
 
@@ -46,7 +135,8 @@ export function ModelViewer({ modelUrl, modelName }: ModelViewerProps) {
     const camera = cameraRef.current;
     const target = controlsRef.current.target;
     const offset = camera.position.clone().sub(target);
-    const nextLength = THREE.MathUtils.clamp(offset.length() * factor, 0.5, 10);
+    const { min, max } = zoomBoundsRef.current;
+    const nextLength = THREE.MathUtils.clamp(offset.length() * factor, min, max);
     offset.setLength(nextLength);
     camera.position.copy(target).add(offset);
     controlsRef.current.update();
@@ -163,7 +253,10 @@ export function ModelViewer({ modelUrl, modelName }: ModelViewerProps) {
     loader.load(
       modelUrl,
       (gltf) => {
-        if (disposed) return;
+        if (disposed) {
+          disposeObject3D(gltf.scene);
+          return;
+        }
         const root = gltf.scene;
         const box = new THREE.Box3().setFromObject(root);
         const size = new THREE.Vector3();
@@ -185,6 +278,11 @@ export function ModelViewer({ modelUrl, modelName }: ModelViewerProps) {
 
         // Position studio floor & grid right beneath the model
         const scaledBox = new THREE.Box3().setFromObject(root);
+        const scaledCenter = new THREE.Vector3();
+        const sphere = new THREE.Sphere();
+        scaledBox.getCenter(scaledCenter);
+        scaledBox.getBoundingSphere(sphere);
+
         if (floorRef.current) {
           floorRef.current.position.y = scaledBox.min.y - 0.015;
         }
@@ -192,15 +290,41 @@ export function ModelViewer({ modelUrl, modelName }: ModelViewerProps) {
           gridRef.current.position.y = scaledBox.min.y - 0.012;
         }
 
+        // Adapt camera framing and zoom bounds to the actual model bounding sphere
+        const radius = Math.max(sphere.radius, 0.25);
+        const fovRad = THREE.MathUtils.degToRad(camera.fov);
+        const fitDistance = THREE.MathUtils.clamp(
+          (radius / Math.sin(fovRad / 2)) * 1.28,
+          1.2,
+          6.5
+        );
+        const camDir = new THREE.Vector3(0.72, 0.46, 0.88).normalize();
+        const fittedPos = scaledCenter.clone().addScaledVector(camDir, fitDistance);
+
+        defaultCameraPosRef.current.copy(fittedPos);
+        defaultTargetRef.current.copy(scaledCenter);
+        zoomBoundsRef.current = {
+          min: Math.max(0.25, radius * 0.45),
+          max: Math.max(6, radius * 6),
+        };
+
+        controls.minDistance = zoomBoundsRef.current.min;
+        controls.maxDistance = zoomBoundsRef.current.max;
+        camera.position.copy(fittedPos);
+        controls.target.copy(scaledCenter);
+        controls.update();
+
+        applyWireframeToObject(root, wireframeRef.current);
         scene.add(root);
         modelGroupRef.current = root;
+        onModelStatsRef.current?.(extractModelStats(root));
         setLoading(false);
       },
       undefined,
       (err) => {
         if (disposed) return;
         console.error("GLB load error:", err);
-        setError("Failed to load the generated 3D GLB model.");
+        setError("Failed to load the 3D GLB model.");
         setLoading(false);
       }
     );
@@ -230,8 +354,19 @@ export function ModelViewer({ modelUrl, modelName }: ModelViewerProps) {
       disposed = true;
       cancelAnimationFrame(animId);
       observer.disconnect();
+      if (modelGroupRef.current) {
+        scene.remove(modelGroupRef.current);
+        disposeObject3D(modelGroupRef.current);
+        modelGroupRef.current = null;
+      }
+      floorGeo.dispose();
+      floorMat.dispose();
+      grid.dispose();
       controls.dispose();
       renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
     };
   }, [modelUrl]);
 
@@ -242,26 +377,17 @@ export function ModelViewer({ modelUrl, modelName }: ModelViewerProps) {
   }, [showGrid]);
 
   useEffect(() => {
-    if (!modelGroupRef.current) return;
-    modelGroupRef.current.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) {
-        const mat = (obj as THREE.Mesh).material;
-        if (Array.isArray(mat)) {
-          mat.forEach((m) => {
-            if ("wireframe" in m) (m as THREE.MeshStandardMaterial).wireframe = wireframe;
-          });
-        } else if (mat && "wireframe" in mat) {
-          (mat as THREE.MeshStandardMaterial).wireframe = wireframe;
-        }
-      }
-    });
+    applyWireframeToObject(modelGroupRef.current, wireframe);
   }, [wireframe]);
 
   return (
     <div
       ref={wrapperRef}
-      className={`relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#161412] ${isFullscreen ? "h-screen w-screen rounded-none" : "h-[520px] sm:h-[580px] w-full"
-        }`}
+      className={`relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#161412] ${
+        isFullscreen
+          ? "h-screen w-screen rounded-none"
+          : "h-[380px] sm:h-[520px] lg:h-[580px] w-full"
+      }`}
     >
       {/* WebGL Canvas */}
       <div ref={containerRef} className="h-full w-full" aria-label={modelName || "3D Model Viewer"} />

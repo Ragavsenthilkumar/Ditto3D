@@ -110,3 +110,24 @@ export interface GenerationOptions {
   foreground_ratio: number;
   remove_background: boolean;
 }
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  email: string;
+  is_active: boolean;
+  session_count: number;
+  last_login_at: string | null;
+  created_at: string;
+}
+
+export interface RegisterResponse {
+  message: string;
+  user: AuthUser;
+}
+
+export interface AuthSessionResponse {
+  message: string;
+  user: AuthUser;
+  csrf_token: string;
+}

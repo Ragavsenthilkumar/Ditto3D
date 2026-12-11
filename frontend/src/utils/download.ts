@@ -13,7 +13,7 @@ export async function downloadFileFromApi(
     throw new Error("Download URL is not available for this model.");
   }
 
-  const res = await fetch(url);
+  const res = await fetch(url, { credentials: "include" });
   if (!res.ok) {
     let detail = `Download failed (${res.status})`;
     try {

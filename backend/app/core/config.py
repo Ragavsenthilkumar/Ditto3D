@@ -41,6 +41,14 @@ class Settings(BaseSettings):
     DITTO3D_CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
     DITTO3D_MAX_UPLOAD_MB: int = 25
 
+    # Database & Authentication
+    DITTO3D_DATABASE_URL: str = ""
+    DITTO3D_SESSION_TTL_HOURS: int = 24
+    DITTO3D_COOKIE_SECURE: bool = False
+    DITTO3D_COOKIE_SAMESITE: str = "lax"
+    DITTO3D_AUTH_COOKIE_NAME: str = "ditto3d_session"
+    DITTO3D_CSRF_COOKIE_NAME: str = "ditto3d_csrf"
+
     @property
     def cors_origins_list(self) -> List[str]:
         return [o.strip() for o in self.DITTO3D_CORS_ORIGINS.split(",") if o.strip()]
@@ -62,6 +70,14 @@ class Settings(BaseSettings):
     @property
     def weights_dir(self) -> Path:
         return BACKEND_ROOT / "weights"
+
+    @property
+    def resolved_database_url(self) -> str:
+        if self.DITTO3D_DATABASE_URL.strip():
+            return self.DITTO3D_DATABASE_URL.strip()
+        self.resolved_storage_dir.mkdir(parents=True, exist_ok=True)
+        db_path = self.resolved_storage_dir / "ditto3d.db"
+        return f"sqlite:///{db_path.as_posix()}"
 
 
 @lru_cache

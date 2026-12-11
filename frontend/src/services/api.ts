@@ -1,26 +1,77 @@
 import type {
+  AuthSessionResponse,
+  AuthUser,
   BatchGenerationResponse,
   GenerationJobResponse,
   GenerationOptions,
   HealthResponse,
   HistoryListResponse,
+  RegisterResponse,
   UploadResponse,
 } from "../types/api";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
+const CSRF_COOKIE_NAME = "ditto3d_csrf";
+
+function getCsrfToken(): string {
+  const match = document.cookie
+    .split("; ")
+    .find((row) => row.startsWith(`${CSRF_COOKIE_NAME}=`));
+  return match ? decodeURIComponent(match.split("=").slice(1).join("=")) : "";
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function requestFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const method = (init.method || "GET").toUpperCase();
+  const headers = new Headers(init.headers || {});
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    const csrf = getCsrfToken();
+    if (csrf && !headers.has("X-CSRF-Token")) {
+      headers.set("X-CSRF-Token", csrf);
+    }
+  }
+
+  try {
+    return await fetch(input, {
+      ...init,
+      headers,
+      credentials: "include",
+    });
+  } catch {
+    throw new ApiError(
+      "We couldn't connect to the server. Please try again.",
+      0
+    );
+  }
+}
 
 async function handleJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    let message = `Request failed (${res.status})`;
+    let message =
+      res.status >= 500
+        ? "Something went wrong on the server. Please try again."
+        : `Request failed (${res.status})`;
     try {
       const data = await res.json();
       if (data?.detail) {
-        message = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+        message =
+          typeof data.detail === "string"
+            ? data.detail
+            : Array.isArray(data.detail) && data.detail[0]?.msg
+            ? String(data.detail[0].msg)
+            : message;
       }
     } catch {
       // ignore non-json error body
     }
-    throw new Error(message);
+    throw new ApiError(message, res.status);
   }
   return res.json() as Promise<T>;
 }
@@ -32,15 +83,58 @@ export const api = {
     return `${API_BASE}${path}`;
   },
 
+  auth: {
+    async register(
+      username: string,
+      email: string,
+      password: string
+    ): Promise<RegisterResponse> {
+      const res = await requestFetch(`${API_BASE}/api/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, email, password }),
+      });
+      return handleJson<RegisterResponse>(res);
+    },
+
+    async login(email: string, password: string): Promise<AuthSessionResponse> {
+      const res = await requestFetch(`${API_BASE}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      return handleJson<AuthSessionResponse>(res);
+    },
+
+    async logout(): Promise<{ message: string }> {
+      const res = await requestFetch(`${API_BASE}/api/auth/logout`, {
+        method: "POST",
+      });
+      return handleJson<{ message: string }>(res);
+    },
+
+    async me(): Promise<AuthUser> {
+      const res = await requestFetch(`${API_BASE}/api/auth/me`);
+      return handleJson<AuthUser>(res);
+    },
+
+    async refresh(): Promise<AuthSessionResponse> {
+      const res = await requestFetch(`${API_BASE}/api/auth/refresh`, {
+        method: "POST",
+      });
+      return handleJson<AuthSessionResponse>(res);
+    },
+  },
+
   async getHealth(): Promise<HealthResponse> {
-    const res = await fetch(`${API_BASE}/api/health`);
+    const res = await requestFetch(`${API_BASE}/api/health`);
     return handleJson<HealthResponse>(res);
   },
 
   async uploadImage(file: File): Promise<UploadResponse> {
     const formData = new FormData();
     formData.append("file", file);
-    const res = await fetch(`${API_BASE}/api/upload`, {
+    const res = await requestFetch(`${API_BASE}/api/upload`, {
       method: "POST",
       body: formData,
     });
@@ -51,7 +145,7 @@ export const api = {
     uploadId: string,
     options: GenerationOptions
   ): Promise<GenerationJobResponse> {
-    const res = await fetch(`${API_BASE}/api/generate`, {
+    const res = await requestFetch(`${API_BASE}/api/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -63,12 +157,12 @@ export const api = {
   },
 
   async getJobStatus(jobId: string): Promise<GenerationJobResponse> {
-    const res = await fetch(`${API_BASE}/api/generate/${jobId}/status`);
+    const res = await requestFetch(`${API_BASE}/api/generate/${jobId}/status`);
     return handleJson<GenerationJobResponse>(res);
   },
 
   async getJobResult(jobId: string): Promise<GenerationJobResponse> {
-    const res = await fetch(`${API_BASE}/api/generate/${jobId}/result`);
+    const res = await requestFetch(`${API_BASE}/api/generate/${jobId}/result`);
     return handleJson<GenerationJobResponse>(res);
   },
 
@@ -76,7 +170,7 @@ export const api = {
     uploadIds: string[],
     options: Omit<GenerationOptions, "model_name">
   ): Promise<BatchGenerationResponse> {
-    const res = await fetch(`${API_BASE}/api/generate/batch`, {
+    const res = await requestFetch(`${API_BASE}/api/generate/batch`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -88,17 +182,17 @@ export const api = {
   },
 
   async getBatchStatus(batchId: string): Promise<BatchGenerationResponse> {
-    const res = await fetch(`${API_BASE}/api/generate/batch/${batchId}/status`);
+    const res = await requestFetch(`${API_BASE}/api/generate/batch/${batchId}/status`);
     return handleJson<BatchGenerationResponse>(res);
   },
 
   async getHistory(): Promise<HistoryListResponse> {
-    const res = await fetch(`${API_BASE}/api/history`);
+    const res = await requestFetch(`${API_BASE}/api/history`);
     return handleJson<HistoryListResponse>(res);
   },
 
   async deleteHistoryItem(jobId: string): Promise<{ deleted: boolean; job_id: string }> {
-    const res = await fetch(`${API_BASE}/api/history/${jobId}`, {
+    const res = await requestFetch(`${API_BASE}/api/history/${jobId}`, {
       method: "DELETE",
     });
     return handleJson<{ deleted: boolean; job_id: string }>(res);

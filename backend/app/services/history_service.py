@@ -29,7 +29,7 @@ class HistoryService:
             return None
         return json.loads(meta_path.read_text(encoding="utf-8"))
 
-    def list_history(self) -> HistoryListResponse:
+    def list_history(self, user_id: Optional[str] = None) -> HistoryListResponse:
         items: List[HistoryItem] = []
         total_mb = 0.0
         succeeded = 0
@@ -46,6 +46,9 @@ class HistoryService:
                 try:
                     data = json.loads(meta_file.read_text(encoding="utf-8"))
                 except Exception:
+                    continue
+
+                if user_id is not None and data.get("user_id") != user_id:
                     continue
 
                 status = JobStatus(data.get("status", JobStatus.FAILED.value))
@@ -91,7 +94,13 @@ class HistoryService:
             },
         )
 
-    def delete_generation(self, job_id: str) -> bool:
+    def delete_generation(self, job_id: str, user_id: Optional[str] = None) -> bool:
         safe_id = self.paths._sanitize_id(job_id)
+        if user_id is not None:
+            meta = self.load_metadata(safe_id)
+            if meta is None:
+                return False
+            if meta.get("user_id") != user_id:
+                raise PermissionError("You do not have permission to delete this model.")
         target = self.paths.generated / safe_id
         return safe_remove_tree(target)
