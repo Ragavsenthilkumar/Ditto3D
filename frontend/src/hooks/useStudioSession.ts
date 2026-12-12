@@ -24,15 +24,23 @@ export function useStudioSession() {
     void restoreSession();
   }, [restoreSession]);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await api.auth.login(email, password);
-    setUser(res.user);
-    return res.user;
-  }, []);
+  const login = useCallback(
+    async (email: string, password: string, rememberMe = true) => {
+      const res = await api.auth.login(email, password, rememberMe);
+      setUser(res.user);
+      return res.user;
+    },
+    []
+  );
 
   const register = useCallback(
-    async (username: string, email: string, password: string) => {
-      return api.auth.register(username, email, password);
+    async (
+      username: string,
+      email: string,
+      password: string,
+      acceptTerms = true
+    ) => {
+      return api.auth.register(username, email, password, acceptTerms);
     },
     []
   );

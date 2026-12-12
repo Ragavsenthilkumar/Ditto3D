@@ -42,6 +42,15 @@ export function Profile({ user, health, onLogout }: ProfileProps) {
                 <Mail className="h-3.5 w-3.5" />
                 {user?.email || "—"}
               </p>
+              <span
+                className={`mt-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                  user?.is_email_verified
+                    ? "bg-[#4D6B49]/25 text-[#B2D3AC]"
+                    : "bg-[#8E443D]/25 text-[#E6A49E]"
+                }`}
+              >
+                {user?.is_email_verified ? "Email Verified" : "Email Unverified"}
+              </span>
             </div>
           </div>
 

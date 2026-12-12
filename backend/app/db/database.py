@@ -64,10 +64,29 @@ def reset_db_cache() -> None:
 
 
 def init_db() -> None:
-    """Create database tables if they do not exist."""
+    """Create database tables and apply idempotent schema migrations."""
+    from sqlalchemy import inspect, text
     import app.db.models  # noqa: F401
 
-    Base.metadata.create_all(bind=get_engine())
+    engine = get_engine()
+    Base.metadata.create_all(bind=engine)
+
+    # Idempotent column migration for existing databases
+    inspector = inspect(engine)
+    if "users" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("users")}
+        if "is_email_verified" not in cols:
+            with engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "ALTER TABLE users ADD COLUMN is_email_verified BOOLEAN NOT NULL DEFAULT 0"
+                    )
+                )
+                conn.execute(
+                    text(
+                        "UPDATE users SET is_email_verified = 1 WHERE email = 'demo@ditto3d.studio'"
+                    )
+                )
 
 
 def get_db() -> Generator[Session, None, None]:

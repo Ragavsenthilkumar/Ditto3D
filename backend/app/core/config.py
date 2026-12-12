@@ -38,16 +38,35 @@ class Settings(BaseSettings):
     # Server & Security
     DITTO3D_HOST: str = "127.0.0.1"
     DITTO3D_PORT: int = 8000
+    DITTO3D_FRONTEND_URL: str = "http://localhost:5173"
     DITTO3D_CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
     DITTO3D_MAX_UPLOAD_MB: int = 25
 
     # Database & Authentication
     DITTO3D_DATABASE_URL: str = ""
+    DITTO3D_SESSION_SECRET: str = "ditto3d-local-dev-secret-change-in-production"
     DITTO3D_SESSION_TTL_HOURS: int = 24
+    DITTO3D_REMEMBER_ME_DAYS: int = 14
     DITTO3D_COOKIE_SECURE: bool = False
     DITTO3D_COOKIE_SAMESITE: str = "lax"
     DITTO3D_AUTH_COOKIE_NAME: str = "ditto3d_session"
     DITTO3D_CSRF_COOKIE_NAME: str = "ditto3d_csrf"
+
+    # OTP & Email Verification
+    DITTO3D_OTP_TTL_MINUTES: int = 5
+    DITTO3D_OTP_RESEND_COOLDOWN_SECONDS: int = 60
+    DITTO3D_OTP_MAX_ATTEMPTS: int = 5
+    DITTO3D_RESET_TOKEN_TTL_MINUTES: int = 10
+    DITTO3D_CHECK_MX: bool = True
+
+    # SMTP Email Provider
+    DITTO3D_EMAIL_HOST: str = ""
+    DITTO3D_EMAIL_PORT: int = 587
+    DITTO3D_EMAIL_USERNAME: str = ""
+    DITTO3D_EMAIL_PASSWORD: str = ""
+    DITTO3D_EMAIL_FROM: str = ""
+    DITTO3D_EMAIL_USE_TLS: bool = True
+    DITTO3D_EMAIL_USE_SSL: bool = False
 
     @property
     def cors_origins_list(self) -> List[str]:

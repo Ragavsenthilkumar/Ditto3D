@@ -6,8 +6,10 @@ import type {
   GenerationOptions,
   HealthResponse,
   HistoryListResponse,
+  MessageResponse,
   RegisterResponse,
   UploadResponse,
+  VerifyResetOtpResponse,
 } from "../types/api";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
@@ -87,23 +89,89 @@ export const api = {
     async register(
       username: string,
       email: string,
-      password: string
+      password: string,
+      acceptTerms = true
     ): Promise<RegisterResponse> {
       const res = await requestFetch(`${API_BASE}/api/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, email, password }),
+        body: JSON.stringify({
+          username,
+          email,
+          password,
+          accept_terms: acceptTerms,
+        }),
       });
       return handleJson<RegisterResponse>(res);
     },
 
-    async login(email: string, password: string): Promise<AuthSessionResponse> {
+    async verifyEmail(email: string, otp: string): Promise<MessageResponse> {
+      const res = await requestFetch(`${API_BASE}/api/auth/verify-email`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, otp }),
+      });
+      return handleJson<MessageResponse>(res);
+    },
+
+    async resendVerification(email: string): Promise<MessageResponse> {
+      const res = await requestFetch(`${API_BASE}/api/auth/resend-verification`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      return handleJson<MessageResponse>(res);
+    },
+
+    async login(
+      email: string,
+      password: string,
+      rememberMe = true
+    ): Promise<AuthSessionResponse> {
       const res = await requestFetch(`${API_BASE}/api/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, remember_me: rememberMe }),
       });
       return handleJson<AuthSessionResponse>(res);
+    },
+
+    async forgotPassword(email: string): Promise<MessageResponse> {
+      const res = await requestFetch(`${API_BASE}/api/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      return handleJson<MessageResponse>(res);
+    },
+
+    async verifyResetOtp(
+      email: string,
+      otp: string
+    ): Promise<VerifyResetOtpResponse> {
+      const res = await requestFetch(`${API_BASE}/api/auth/verify-reset-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, otp }),
+      });
+      return handleJson<VerifyResetOtpResponse>(res);
+    },
+
+    async resetPassword(
+      email: string,
+      resetToken: string,
+      newPassword: string
+    ): Promise<MessageResponse> {
+      const res = await requestFetch(`${API_BASE}/api/auth/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          reset_token: resetToken,
+          new_password: newPassword,
+        }),
+      });
+      return handleJson<MessageResponse>(res);
     },
 
     async logout(): Promise<{ message: string }> {

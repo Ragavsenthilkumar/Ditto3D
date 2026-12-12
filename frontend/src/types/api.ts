@@ -115,6 +115,7 @@ export interface AuthUser {
   id: string;
   username: string;
   email: string;
+  is_email_verified: boolean;
   is_active: boolean;
   session_count: number;
   last_login_at: string | null;
@@ -123,7 +124,20 @@ export interface AuthUser {
 
 export interface RegisterResponse {
   message: string;
+  email: string;
+  requires_verification: boolean;
+  resend_cooldown_seconds: number;
   user: AuthUser;
+}
+
+export interface MessageResponse {
+  message: string;
+  resend_cooldown_seconds?: number | null;
+}
+
+export interface VerifyResetOtpResponse {
+  message: string;
+  reset_token: string;
 }
 
 export interface AuthSessionResponse {

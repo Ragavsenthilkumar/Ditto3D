@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM models for users and authenticated sessions."""
+"""SQLAlchemy ORM models for users, sessions, email verification OTPs, and password reset OTPs."""
 
 from __future__ import annotations
 
@@ -28,6 +28,9 @@ class User(Base):
         String(255), unique=True, index=True, nullable=False
     )
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_email_verified: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     session_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     last_login_at: Mapped[datetime | None] = mapped_column(
@@ -41,6 +44,12 @@ class User(Base):
     )
 
     sessions: Mapped[list["UserSession"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    verification_otps: Mapped[list["EmailVerificationOTP"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    reset_otps: Mapped[list["PasswordResetOTP"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
 
@@ -77,3 +86,78 @@ class UserSession(Base):
     )
 
     user: Mapped["User"] = relationship(back_populates="sessions")
+
+
+class EmailVerificationOTP(Base):
+    """Hashed 6-digit OTP for verifying user email ownership."""
+
+    __tablename__ = "email_verification_otps"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    otp_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    consumed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    invalidated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utc_now, nullable=False
+    )
+
+    user: Mapped["User"] = relationship(back_populates="verification_otps")
+
+
+class PasswordResetOTP(Base):
+    """Hashed 6-digit OTP and single-use reset authorization token."""
+
+    __tablename__ = "password_reset_otps"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    otp_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    reset_token_hash: Mapped[str | None] = mapped_column(
+        String(64), index=True, nullable=True
+    )
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    reset_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    consumed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    invalidated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utc_now, nullable=False
+    )
+
+    user: Mapped["User"] = relationship(back_populates="reset_otps")

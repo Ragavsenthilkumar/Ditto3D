@@ -10,6 +10,7 @@ from app.core.paths import StoragePaths
 from app.db.database import get_db
 from app.db.models import User
 from app.services.auth_service import AuthError, AuthService, AuthenticatedSession
+from app.services.email_service import EmailService
 from app.services.history_service import HistoryService
 from app.services.image_service import ImageService
 from app.services.job_service import JobService
@@ -40,8 +41,13 @@ def get_job_service() -> JobService:
 
 
 @lru_cache
+def get_email_service() -> EmailService:
+    return EmailService(settings=get_settings())
+
+
+@lru_cache
 def get_auth_service() -> AuthService:
-    return AuthService(settings=get_settings())
+    return AuthService(settings=get_settings(), email_service=get_email_service())
 
 
 def get_current_session(
