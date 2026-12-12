@@ -56,6 +56,12 @@ async function requestFetch(input: string, init: RequestInit = {}): Promise<Resp
 
 async function handleJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
+    if (import.meta.env.PROD && !API_BASE && (res.status === 404 || res.status === 405)) {
+      throw new ApiError(
+        "Backend API is not connected. Set VITE_API_BASE_URL in Vercel to your deployed FastAPI server URL.",
+        res.status
+      );
+    }
     let message =
       res.status >= 500
         ? "Something went wrong on the server. Please try again."
