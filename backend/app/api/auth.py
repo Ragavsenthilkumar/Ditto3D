@@ -37,7 +37,7 @@ from app.services.rate_limit import client_ip, rate_limiter
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-def _to_user_response(user: User) -> UserResponse:
+def _to_user_response(user: User, csrf_token: str | None = None) -> UserResponse:
     return UserResponse(
         id=user.id,
         username=user.username,
@@ -47,6 +47,7 @@ def _to_user_response(user: User) -> UserResponse:
         session_count=user.session_count,
         last_login_at=user.last_login_at,
         created_at=user.created_at,
+        csrf_token=csrf_token,
     )
 
 
@@ -262,10 +263,13 @@ def logout(
 
 @router.get("/me", response_model=UserResponse)
 def me(
+    request: Request,
     auth: AuthenticatedSession = Depends(get_current_session),
+    settings: Settings = Depends(get_settings),
 ) -> UserResponse:
     """Return the currently authenticated user."""
-    return _to_user_response(auth.user)
+    csrf_token = request.cookies.get(settings.DITTO3D_CSRF_COOKIE_NAME)
+    return _to_user_response(auth.user, csrf_token=csrf_token)
 
 
 @router.post("/refresh", response_model=AuthSessionResponse)

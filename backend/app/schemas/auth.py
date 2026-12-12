@@ -54,6 +54,7 @@ class UserResponse(BaseModel):
     session_count: int
     last_login_at: Optional[datetime] = None
     created_at: datetime
+    csrf_token: Optional[str] = None
 
 
 class RegisterResponse(BaseModel):

@@ -120,6 +120,7 @@ export interface AuthUser {
   session_count: number;
   last_login_at: string | null;
   created_at: string;
+  csrf_token?: string | null;
 }
 
 export interface RegisterResponse {

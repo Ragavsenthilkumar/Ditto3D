@@ -14,8 +14,10 @@ import type {
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 const CSRF_COOKIE_NAME = "ditto3d_csrf";
+let memoryCsrfToken = "";
 
 function getCsrfToken(): string {
+  if (memoryCsrfToken) return memoryCsrfToken;
   const match = document.cookie
     .split("; ")
     .find((row) => row.startsWith(`${CSRF_COOKIE_NAME}=`));
@@ -139,7 +141,9 @@ export const api = {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password, remember_me: rememberMe }),
       });
-      return handleJson<AuthSessionResponse>(res);
+      const data = await handleJson<AuthSessionResponse>(res);
+      if (data.csrf_token) memoryCsrfToken = data.csrf_token;
+      return data;
     },
 
     async forgotPassword(email: string): Promise<MessageResponse> {
@@ -184,19 +188,24 @@ export const api = {
       const res = await requestFetch(`${API_BASE}/api/auth/logout`, {
         method: "POST",
       });
+      memoryCsrfToken = "";
       return handleJson<{ message: string }>(res);
     },
 
     async me(): Promise<AuthUser> {
       const res = await requestFetch(`${API_BASE}/api/auth/me`);
-      return handleJson<AuthUser>(res);
+      const user = await handleJson<AuthUser>(res);
+      if (user.csrf_token) memoryCsrfToken = user.csrf_token;
+      return user;
     },
 
     async refresh(): Promise<AuthSessionResponse> {
       const res = await requestFetch(`${API_BASE}/api/auth/refresh`, {
         method: "POST",
       });
-      return handleJson<AuthSessionResponse>(res);
+      const data = await handleJson<AuthSessionResponse>(res);
+      if (data.csrf_token) memoryCsrfToken = data.csrf_token;
+      return data;
     },
   },
 
